@@ -1,5 +1,7 @@
 SHELL=bash
 
+PANDOC ?= pandoc
+
 PROGRAM=ova_fmt
 
 #  Broken.yaml is deliberately invalid (missing required fields, to
@@ -176,13 +178,13 @@ build/%.html.gen.rst : %.yaml $(PROGRAM)
 	./$(PROGRAM) -H "$<" >$@
 
 build/%.html : build/%.html.gen.rst
-	pandoc -r rst -w html --standalone -o $@ $<
+	$(PANDOC) -r rst -w html --standalone -o $@ $<
 
 build/%.groff.gen.rst : %.yaml $(PROGRAM)
 	./$(PROGRAM) -G "$<" >$@
 
 build/%.groff.pdf : build/%.groff.gen.rst
-	pandoc -r rst -w ms --template=tkb -o $@ $<
+	$(PANDOC) -r rst -w ms --template=tkb -o $@ $<
 
 build/%.hmm : %.yaml $(PROGRAM)
 	./$(PROGRAM) -m "$<" >$@
@@ -222,10 +224,10 @@ build/%.onecol.pdf : build/%.onecol.tr ova_sheet.sh $(SHEET_FONTS)/devpdf/downlo
 
 #MS_COLUMNS=-V twocolumns
 build/%.rst.ms.pdf : build/%.gen.rst
-	pandoc -r rst -w ms --template=tkb $(MS_COLUMNS) -o $@ $<
+	$(PANDOC) -r rst -w ms --template=tkb $(MS_COLUMNS) -o $@ $<
 
 build/%.md.ms.pdf : build/%.md
-	pandoc -r markdown -w ms --template=tkb $(MS_COLUMNS) -o $@ $<
+	$(PANDOC) -r markdown -w ms --template=tkb $(MS_COLUMNS) -o $@ $<
 
 clean:
 	-rm -f $(PROGRAM)
