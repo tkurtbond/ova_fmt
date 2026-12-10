@@ -1,8 +1,8 @@
-with Ada.Characters.Handling;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Ada.Text_IO;
 with Ova_Fmt.Config;
 with Ova_Fmt.Format_Common;
+with Ova_Fmt.Utf8_Case;
 
 package body Ova_Fmt.Format_Rst is
 
@@ -872,7 +872,7 @@ package body Ova_Fmt.Format_Rst is
       Print_Side_By_Side_Sub_Groff
         (SE.Abilities, SE.Weaknesses, Who & " — Abilities", Who & " — Weaknesses");
       Print_Combat_Table_Groff
-        (SE.Combat, Ada.Characters.Handling.To_Upper (To_String (SE.Name)));
+        (SE.Combat, Utf8_Case.Upper (To_String (SE.Name)));
    end Print_Sub_Entity_Section_Groff;
 
    --  A fragment-style Companion/Vehicle needs to drop all the way out
@@ -922,7 +922,7 @@ package body Ova_Fmt.Format_Rst is
       --  the name: a Companion/Vehicle's own box still has its name.
       Print_Combat_Table_Groff
         (E.Combat,
-         Ada.Characters.Handling.To_Upper
+         Utf8_Case.Upper
            (if E.Has_NPC_Type then Common.NPC_Type_Text (E) else To_String (E.Name)));
       if E.Has_Fluff then
          Print_Other_Statistics_Groff (E.Fluff);

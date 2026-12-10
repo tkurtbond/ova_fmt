@@ -116,7 +116,14 @@ TEST_REDRAWOUTPUT=$(foreach f,$(notdir $(TEST_DATA)),build/$(addsuffix .redraw.p
 # The same with page 1 as the rulebook's NPCs are set (-S -R -C/--one-column).
 TEST_ONECOLOUTPUT=$(foreach f,$(notdir $(TEST_DATA)),build/$(addsuffix .onecol.pdf,$(basename $(f))))
 
-.PHONY: all rst pdf gemtext markdown html groff hmm inline form sheet redraw onecol fonts widths install clean testclean
+.PHONY: all test rst pdf gemtext markdown html groff hmm inline form sheet redraw onecol fonts widths case-tables install clean testclean
+
+# The Unicode Character Database that case_tables.py and
+# test/utf8_case.py read: UnicodeData.txt's simple case mappings, for
+# Ova_Fmt.Utf8_Case (PLAN.md §9 item 11). pounicode, which the poc
+# ports use, reads the same directory by default.
+UCD ?= /usr/share/unicode/ucd
+PYTHON ?= python3
 
 all: $(PROGRAM)
 
@@ -128,6 +135,12 @@ $(PROGRAM): $(wildcard src/*.ads src/*.adb) ova_fmt.gpr ova_fmt_lib.gpr
 install:
 	gprbuild $(GPROPTS) -p -P ova_fmt.gpr
 	gprinstall --mode=usage --install-name=ova_fmt -f $(GPROPTS) -P ova_fmt.gpr
+
+# Ova_Fmt.Utf8_Case against the UCD and an oracle (test/utf8_case.py).
+# The golden-output checks are the poc port's (ova_fmt_po's make test).
+test:
+	gprbuild -q -p -P test/utf8_case_check.gpr
+	$(PYTHON) -I test/utf8_case.py obj/test/utf8_case_check $(UCD)
 
 rst: $(PROGRAM) $(TEST_TERSEOUTPUT)
 
@@ -161,6 +174,13 @@ $(SHEET_FONTS)/devpdf/download: sheet_fonts.sh
 widths: fonts
 	./sheet_widths.sh $(SHEET_FONTS) >src/ova_fmt-sheet_widths.ads.new
 	mv src/ova_fmt-sheet_widths.ads.new src/ova_fmt-sheet_widths.ads
+
+# Rewrite src/ova_fmt-utf8_case-tables.ads from the UCD. Only when the
+# UCD changes, and pounicode's tables with it, so both sides still give
+# the same bytes.
+case-tables:
+	$(PYTHON) -I case_tables.py $(UCD) >src/ova_fmt-utf8_case-tables.ads.new
+	mv src/ova_fmt-utf8_case-tables.ads.new src/ova_fmt-utf8_case-tables.ads
 
 build/%.gen.rst : %.yaml $(PROGRAM)
 	./$(PROGRAM) "$<" >$@

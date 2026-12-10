@@ -1,9 +1,9 @@
-with Ada.Characters.Handling;
 with Ada.Exceptions;
 with Ada.Strings;
 with Ada.Strings.Fixed;
 with Ada.Strings.Maps;
 with Libfyaml;
+with Ova_Fmt.Utf8_Case;
 
 package body Ova_Fmt.Entities is
 
@@ -156,13 +156,15 @@ package body Ova_Fmt.Entities is
    --  Attacks and Spells are deliberately NOT sorted -- confirmed
    --  from existing test data (Karis's Attacks, Auren's spells) that
    --  those preserve their given order rather than alphabetizing.
+   --
+   --  Case is ignored by lowering both names as UTF-8
+   --  (Ova_Fmt.Utf8_Case, PLAN.md §9 item 11).  UTF-8's byte order is
+   --  code-point order, so the sort is by code point once lowered.
    function CI_Less (L, R : Unbounded_String) return Boolean is
-     (Ada.Characters.Handling.To_Lower (To_String (L)) <
-      Ada.Characters.Handling.To_Lower (To_String (R)));
+     (Utf8_Case.Lower (To_String (L)) < Utf8_Case.Lower (To_String (R)));
 
    function CI_Equal (L, R : Unbounded_String) return Boolean is
-     (Ada.Characters.Handling.To_Lower (To_String (L)) =
-      Ada.Characters.Handling.To_Lower (To_String (R)));
+     (Utf8_Case.Lower (To_String (L)) = Utf8_Case.Lower (To_String (R)));
 
    --  A stable insertion sort: Ada.Containers.Vectors.Generic_Sorting.
    --  Sort needn't be stable, so items equal in both Name and Detail
@@ -298,11 +300,11 @@ package body Ova_Fmt.Entities is
    --  the four names is a recorded error, like an `overrides:` name:
    --  silently dropping it would lose the type from the output.
    procedure Load_NPC_Type (N : Nod.Node; Has : out Boolean; Kind : out NPC_Kind) is
-      use Ada.Characters.Handling;
-      Value : constant String := To_Lower (Trim_Whitespace (N.String_Value ("npc-type")));
+      Value : constant String :=
+        Utf8_Case.Lower (Trim_Whitespace (N.String_Value ("npc-type")));
    begin
       for K in NPC_Kind loop
-         if Value = To_Lower (NPC_Kind_Name (K)) then
+         if Value = Utf8_Case.Lower (NPC_Kind_Name (K)) then
             Has := True;
             Kind := K;
             return;
