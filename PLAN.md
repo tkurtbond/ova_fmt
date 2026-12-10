@@ -1894,7 +1894,9 @@ for test data and output-format sequencing:
 11. **UTF-8 case folding** (planned, 2026-12-10). **The Ada side is
     done (2026-12-10), and so is the ova_fmt_po port (2026-12-10,
     ova_fmt_po `7e28efa`, Ropes `1069c68`) and the ova_cg_po one
-    (ova_cg_po `ddfa8c3`)**; BESM2 is still to do. The user answered
+    (ova_cg_po `ddfa8c3`), and so are the BESM2 programs (2026-12-10:
+    besm2_fmt `9b514d0`, pobesm2_fmt2 `ca6f94a`, besm2_cg_po
+    `016ef66`, besm2_cg_web `cc763d0`)**. The user answered
     both questions on 2026-12-10: simple mapping, and invalid UTF-8
     passes through unchanged.
 
@@ -2022,9 +2024,12 @@ for test data and output-format sequencing:
       own; checked, and `TestModel` now covers the sort and the
       lookup with UTF-8 names. `OvaRules.SameName` stays ASCII: the
       rules' names are.
-    - The BESM2 programs have the same Latin-1 `FoldCI`; a separate
-      phase, after this one. obesm2_fmt2 is built with voc and can't
-      use pounicode, which is poc-only.
+    - The BESM2 programs had the same Latin-1 `FoldCI`; done in a
+      separate phase (2026-12-10, besm2_fmt's PLAN.md §10): besm2_fmt
+      has a copy of `Utf8_Case`, pobesm2_fmt2 and besm2_cg_po use
+      `RopesUtf8`, and besm2_cg_web lowers per code point. The voc
+      ports obesm2_fmt and obesm2_fmt2 keep the Latin-1 fold (the
+      user's decision: voc can't use pounicode, which is poc-only).
     - ova_cg_web already folds with JavaScript's full Unicode
       `toLowerCase`, so this brings Ada and Oberon closer to it. They still
       differ where full and simple mapping do (`toUpperCase` turns
