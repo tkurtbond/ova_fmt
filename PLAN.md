@@ -1893,8 +1893,8 @@ for test data and output-format sequencing:
 
 11. **UTF-8 case folding** (planned, 2026-12-10). **The Ada side is
     done (2026-12-10), and so is the ova_fmt_po port (2026-12-10,
-    ova_fmt_po `7e28efa`, Ropes `1069c68`)**; ova_cg_po and BESM2 are
-    still to do. The user answered
+    ova_fmt_po `7e28efa`, Ropes `1069c68`) and the ova_cg_po one
+    (ova_cg_po `ddfa8c3`)**; BESM2 is still to do. The user answered
     both questions on 2026-12-10: simple mapping, and invalid UTF-8
     passes through unchanged.
 
@@ -2016,9 +2016,12 @@ for test data and output-format sequencing:
       copied to ova_cg_po, and both repos link `ropesutf8` and
       `pounicode` from `~/.local/lib/poc`. ova_cg_po's README lists
       pounicode under "Building".
-    - ova_cg_po's own case folding (`OvaCharacter`'s name lookup and
-      its sort, `OvaSave`'s label key) uses `OvaText.FoldCI`, so it
-      follows with no change of its own. Check that this is so.
+    - ova_cg_po [done, `ddfa8c3`]: its own case folding
+      (`OvaCharacter`'s name lookup and its sort, `OvaSave`'s label
+      key) uses `OvaText.FoldCI`, so it followed with no change of its
+      own; checked, and `TestModel` now covers the sort and the
+      lookup with UTF-8 names. `OvaRules.SameName` stays ASCII: the
+      rules' names are.
     - The BESM2 programs have the same Latin-1 `FoldCI`; a separate
       phase, after this one. obesm2_fmt2 is built with voc and can't
       use pounicode, which is poc-only.
