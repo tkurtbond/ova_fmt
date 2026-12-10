@@ -1891,6 +1891,88 @@ for test data and output-format sequencing:
    two agree on a summary built to test the block-opening rule and on
    Lost-Worlds' `001-cast.yaml`.
 
+11. **UTF-8 case folding** (planned, 2026-12-10). Not started. The
+    user answered both questions on 2026-12-10: simple mapping, and
+    invalid UTF-8 passes through unchanged.
+
+    **The problem.** Every case operation here is
+    `Ada.Characters.Handling.To_Lower` or `To_Upper`, which treat each
+    byte as a Latin-1 character. The text is UTF-8, so they change
+    bytes inside multi-byte characters. For example, `To_Lower` turns a
+    `C3` lead byte (`é` is `C3 A9`) into `E3`, which starts a
+    three-byte sequence, and `To_Upper` turns `E2` (the em dash is
+    `E2 80 94`) into `C2`. The ports copy this byte for byte
+    (`OvaText.Lower` and `Upper`, whose comments say so), so the golden
+    files agree on output that is invalid UTF-8. The places affected:
+    - `Ova_Fmt.Entities`: `CI_Less` and `CI_Equal`, the sort keys
+      for Abilities and Weaknesses (a name with a non-ASCII letter
+      sorts by the wrong bytes), and `Load_NPC_Type`'s match (ASCII
+      names, so harmless, but it goes through the same helper).
+    - `Ova_Fmt.Format_Rst`: the two `To_Upper` calls that make the
+      caption of the groff combat table, "Attacks & Combat Stats
+      (NAME)". These write the corrupted bytes into the output.
+    - ova_cg_ada: `Ova_Cg.Character` (folded as ova_fmt sorts, and
+      a name lookup), `Ova_Cg.Save` (a label used as a key) and
+      `Ova_Cg.Rules` (a name comparison).
+
+    **Decisions (the user, 2026-12-10):**
+    1. **Simple case mapping**, not full. Simple mapping is one code
+       point to one, as `Ada.Wide_Wide_Characters.Handling.To_Lower`
+       and `To_Upper` do. Full mapping can change the length (`ß` to
+       `SS`), as pounicode's `Utf8Strings.ToUpper` does. GNAT's
+       standard library has only simple mapping, and pounicode has
+       both (its `Unicode` module is the simple one). So simple
+       mapping is the one both sides can match byte for byte with
+       nothing new on the Ada side. So `ß` stays `ß` in a caption.
+    2. **Invalid UTF-8 passes through unchanged**, byte for byte, and
+       only valid sequences are mapped. Ada's
+       `Ada.Strings.UTF_Encoding.Wide_Wide_Strings.Decode` raises
+       `Encoding_Error` instead, so the Ada side needs a small decoder
+       of its own.
+
+    **The Ada side, first, as this repo's rule says:**
+    - A package of the two functions, `Lower` and `Upper`, from UTF-8
+      `String` to UTF-8 `String`. They decode, map each code point
+      with `Ada.Wide_Wide_Characters.Handling`'s simple `To_Lower` or
+      `To_Upper`, encode, and pass invalid bytes through. They are shared by ova_fmt and ova_cg_ada, as
+      the other shared code is.
+    - `CI_Less` and `CI_Equal` compare the lowered strings as now.
+      UTF-8 byte order is code-point order, so the sort is then by
+      code point after folding.
+    - The two captions use `Upper`.
+    - The ova_cg_ada call sites use `Lower`.
+    - Golden cases: a fixture whose Abilities and Weaknesses have
+      names with `é`, `Σ`/`σ`, `ß`, an em dash and an invalid byte,
+      in an order that the folding decides, and an NPC whose name
+      with non-ASCII letters goes into the groff caption. Regenerate
+      the golden files from the Ada binary. Plant the old Latin-1
+      folding and check the new cases fail.
+    - GNAT doesn't say which Unicode version its tables are from;
+      pounicode's are 18.0.0. Find GNAT's version (the test cases can
+      show it), and keep the test characters to ones both agree on.
+
+    **Then the ports:**
+    - ova_fmt_po: `OvaText.FoldCI` and `ToUpper` map through
+      `RopesUtf8` (Ropes' `PLAN.md`), which uses pounicode's simple
+      `Unicode.ToLower` and `ToUpper`, so the Latin-1 `Lower` and
+      `Upper` go. Not `Unicode.Fold` (simple case folding), which
+      differs from lowering for some characters (final `ς` folds to
+      `σ` but lowers to itself); the Ada side lowers, so the port
+      lowers too. The six shared modules are then
+      copied to ova_cg_po, and both repos link `ropesutf8` and
+      `pounicode` from `~/.local/lib/poc`. ova_cg_po's README lists
+      pounicode under "Building".
+    - ova_cg_po's own case folding (`OvaCharacter`'s name lookup and
+      its sort, `OvaSave`'s label key) uses `OvaText.FoldCI`, so it
+      follows with no change of its own. Check that this is so.
+    - The BESM2 programs have the same Latin-1 `FoldCI`; a separate
+      phase, after this one. obesm2_fmt2 is built with voc and can't
+      use pounicode, which is poc-only.
+    - ova_cg_web already folds with JavaScript's full Unicode
+      `toLowerCase`, so this brings Ada and Oberon closer to it. They still
+      differ where full and simple mapping do (`toUpperCase` turns
+      `ß` into `SS`); check where that shows in the output.
+
 **`GNUmakefile` convention to keep as each new backend lands, per the
 user:** every existing output-list variable (`TEST_TERSEOUTPUT`,
 `TEST_PDFOUTPUT`, `TEST_GEMTEXTOUTPUT`, and now `TEST_HTMLOUTPUT`/
