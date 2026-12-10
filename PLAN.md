@@ -1892,7 +1892,9 @@ for test data and output-format sequencing:
    Lost-Worlds' `001-cast.yaml`.
 
 11. **UTF-8 case folding** (planned, 2026-12-10). **The Ada side is
-    done (2026-12-10)**; the ports are not started. The user answered
+    done (2026-12-10), and so is the ova_fmt_po port (2026-12-10,
+    ova_fmt_po `7e28efa`, Ropes `1069c68`)**; ova_cg_po and BESM2 are
+    still to do. The user answered
     both questions on 2026-12-10: simple mapping, and invalid UTF-8
     passes through unchanged.
 
@@ -1992,18 +1994,25 @@ for test data and output-format sequencing:
       YAML file, and only `make test` covers it.
     - Every other fixture's output is unchanged: HEAD's binary and the
       new one agree on all 53 fixtures × 14 output flags.
-    - Golden files for `Casefold.yaml` come with the ova_fmt_po port:
-      copy the fixture into its `test/data`, add it to
-      `test/golden.cases`, and run `make golden` with the Ada binary.
+    - Golden files for `Casefold.yaml` came with the ova_fmt_po port:
+      the fixture is in its `test/data`, where the `[A-Z]*` cases take
+      it, and `make golden` with the Ada binary wrote 22 new golden
+      files and added its entity to `all-terse` and `all-hmm`; no
+      other golden file changed.
 
     **Then the ports:**
-    - ova_fmt_po: `OvaText.FoldCI` and `ToUpper` map through
-      `RopesUtf8` (Ropes' `PLAN.md`), which uses pounicode's simple
+    - ova_fmt_po [done, `7e28efa`]: `OvaText.FoldCI` and `ToUpper`
+      map through `RopesUtf8` (Ropes' `PLAN.md`), which uses
+      pounicode's simple
       `Unicode.ToLower` and `ToUpper`, so the Latin-1 `Lower` and
       `Upper` go. Not `Unicode.Fold` (simple case folding), which
       differs from lowering for some characters (final `ς` folds to
       `σ` but lowers to itself); the Ada side lowers, so the port
-      lowers too. The six shared modules are then
+      lowers too. Ropes' `test-utf8` checks that `RopesUtf8` and
+      `Utf8_Case` map 3205 lines of every mapped code point, invalid
+      sequences and random text byte for byte alike. ova_fmt_po's
+      `make test` passes 1628 checks, and its old Latin-1 `OvaText`
+      fails 28. The six shared modules are then
       copied to ova_cg_po, and both repos link `ropesutf8` and
       `pounicode` from `~/.local/lib/poc`. ova_cg_po's README lists
       pounicode under "Building".
