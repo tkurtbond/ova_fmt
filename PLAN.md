@@ -2093,6 +2093,32 @@ for test data and output-format sequencing:
     57 files, each change a marker gone, or a line rewrapped because
     markers no longer take room.
 
+13. **Installing the sheet's fonts** (2026-12-13). `-S`'s faces lived
+    only in `build/font`, which `make clean` removes and nothing
+    installed, so `ova_sheet.sh` needed `-F` or `OVA_SHEET_FONTS`
+    pointing into a source tree.
+
+    **Decided by the user:**
+    - A separate `make install-fonts` (and `uninstall-fonts`), so
+      that `make install` still needs no fontforge. It copies the
+      fifteen files of `SHEET_FONTS/devpdf` to
+      `$(PREFIX)/share/ova_fmt/font/devpdf`, `PREFIX` default
+      `~/local`, as gprinstall's. Both repos' targets install the same
+      files to the same place; they are the same faces, from the same
+      `sheet_fonts.sh`.
+    - `ova_sheet.sh` falls back to that directory when neither `-F`
+      nor `OVA_SHEET_FONTS` gives one (an empty `OVA_SHEET_FONTS`
+      now counts as none). The script in the repo has
+      `default_fonts=` empty, and behaves as before; ova_fmt_po's
+      `make install` writes the directory into the copy it installs.
+      This `make install` (gprinstall) installs no scripts.
+    - Made here first, then ported; the two `ova_sheet.sh` stay the
+      same.
+
+    **Tests:** ova_fmt_po's `test/sheet.sh` installs into a scratch
+    `PREFIX` and typesets `-S -R` with the installed script and no
+    font directory given.
+
 **`GNUmakefile` convention to keep as each new backend lands, per the
 user:** every existing output-list variable (`TEST_TERSEOUTPUT`,
 `TEST_PDFOUTPUT`, `TEST_GEMTEXTOUTPUT`, and now `TEST_HTMLOUTPUT`/

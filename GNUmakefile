@@ -116,7 +116,7 @@ TEST_REDRAWOUTPUT=$(foreach f,$(notdir $(TEST_DATA)),build/$(addsuffix .redraw.p
 # The same with page 1 as the rulebook's NPCs are set (-S -R -C/--one-column).
 TEST_ONECOLOUTPUT=$(foreach f,$(notdir $(TEST_DATA)),build/$(addsuffix .onecol.pdf,$(basename $(f))))
 
-.PHONY: all test rst pdf gemtext markdown html groff hmm inline form sheet redraw onecol fonts widths case-tables install clean testclean
+.PHONY: all test rst pdf gemtext markdown html groff hmm inline form sheet redraw onecol fonts widths case-tables install install-fonts uninstall-fonts clean testclean
 
 # The Unicode Character Database that case_tables.py and
 # test/utf8_case.py read: UnicodeData.txt's simple case mappings, for
@@ -135,6 +135,27 @@ $(PROGRAM): $(wildcard src/*.ads src/*.adb) ova_fmt.gpr ova_fmt_lib.gpr
 install:
 	gprbuild $(GPROPTS) -p -P ova_fmt.gpr
 	gprinstall --mode=usage --install-name=ova_fmt -f $(GPROPTS) -P ova_fmt.gpr
+
+# The faces -S needs, built here into SHEET_FONTS, to
+# $(PREFIX)/share/ova_fmt/font, the directory the poc port's `make
+# install` builds into its installed ova_sheet.sh as the default font
+# directory; the same faces as the port's, since sheet_fonts.sh is the
+# same. Separate from install, which then needs no fontforge. DESTDIR
+# is prepended, for staging.
+PREFIX ?= $(HOME)/local
+FONTDIR ?= $(PREFIX)/share/ova_fmt/font
+FONTFILES = NSR NSI NSLI NSB NSBI NSCSB NSXCB download \
+  NotoSans-Regular.pfa NotoSans-Italic.pfa NotoSans-LightItalic.pfa \
+  NotoSans-Bold.pfa NotoSans-BoldItalic.pfa NotoSans-CondensedSemiBold.pfa \
+  NotoSans-ExtraCondensedBold.pfa
+
+install-fonts: fonts
+	install -d $(DESTDIR)$(FONTDIR)/devpdf
+	install -m 644 $(addprefix $(SHEET_FONTS)/devpdf/,$(FONTFILES)) $(DESTDIR)$(FONTDIR)/devpdf
+
+uninstall-fonts:
+	rm -f $(addprefix $(DESTDIR)$(FONTDIR)/devpdf/,$(FONTFILES))
+	-rmdir $(DESTDIR)$(FONTDIR)/devpdf $(DESTDIR)$(FONTDIR) $(DESTDIR)$(PREFIX)/share/ova_fmt 2>/dev/null
 
 # Ova_Fmt.Utf8_Case against the UCD and an oracle (test/utf8_case.py).
 # The golden-output checks are the poc port's (ova_fmt_po's make test).
