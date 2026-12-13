@@ -1,4 +1,5 @@
 with Ova_Fmt.Format_Common;
+with Ova_Fmt.Markup;
 
 package body Ova_Fmt.Sheet_Map is
 
@@ -22,11 +23,14 @@ package body Ova_Fmt.Sheet_Map is
       Element_Type => Row_Vectors.Vector,
       "="          => Row_Vectors."=");
 
+   --  A row's note: markup (Ova_Fmt.Markup), after its name and
+   --  detail, which aren't.
    function Note_Of (Name : Unbounded_String; Has_Detail : Boolean;
                      Detail : Unbounded_String; Has_Note : Boolean;
                      Note : Unbounded_String) return Unbounded_String is
      (if Has_Note
-      then To_Unbounded_String (FC.Name_Detail (Name, Has_Detail, Detail) & ": ") & Note
+      then To_Unbounded_String
+             (Markup.Literal (FC.Name_Detail (Name, Has_Detail, Detail)) & ": ") & Note
       else Null_Unbounded_String);
 
    --  A row of Kind with Level, its text Plain and Bracket (" [...]"

@@ -60,6 +60,7 @@ package Ova_Fmt.Sheet_Map is
       Mods     : Unbounded_String;
       --  The item's `note:`, as "Barrier: note text", for the format
       --  to place off the row: the rulebook doesn't print it there.
+      --  Markup (Ova_Fmt.Markup), the name escaped as Literal.
       Has_Note : Boolean := False;
       Note     : Unbounded_String;
    end record;

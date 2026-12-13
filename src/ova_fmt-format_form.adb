@@ -3,6 +3,7 @@ with Ada.Containers.Vectors;
 with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Ada.Text_IO;
 with Ova_Fmt.Format_Common;
+with Ova_Fmt.Markup;
 with Ova_Fmt.Sheet_Map;
 
 package body Ova_Fmt.Format_Form is
@@ -10,7 +11,10 @@ package body Ova_Fmt.Format_Form is
    package IO renames Ada.Text_IO;
    package SM renames Ova_Fmt.Sheet_Map;
 
-   function Reflow (S : Unbounded_String) return String renames Ova_Fmt.Format_Common.Reflow;
+   --  The prose, reflowed, without its emphasis's markers: a form
+   --  field has one face (Ova_Fmt.Markup).
+   function Reflow (S : Unbounded_String) return String is
+     (Ova_Fmt.Markup.Strip (Ova_Fmt.Format_Common.Reflow (S)));
 
    use type SM.Row_Kind;
 

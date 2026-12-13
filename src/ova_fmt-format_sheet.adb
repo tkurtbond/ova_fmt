@@ -4,6 +4,7 @@ with Ada.Text_IO;
 with Arg_Parser;
 with Ova_Fmt.Config;
 with Ova_Fmt.Format_Common;
+with Ova_Fmt.Markup;
 with Ova_Fmt.Sheet_Draw;
 with Ova_Fmt.Sheet_Fonts;
 with Ova_Fmt.Sheet_Map;
@@ -13,12 +14,14 @@ package body Ova_Fmt.Format_Sheet is
 
    package IO renames Ada.Text_IO;
    package FC renames Ova_Fmt.Format_Common;
+   package MU renames Ova_Fmt.Markup;
    package SF renames Ova_Fmt.Sheet_Fonts;
    package SM renames Ova_Fmt.Sheet_Map;
    package SW renames Ova_Fmt.Sheet_Widths;
 
    use type SM.Row_Kind;
    use type SF.Face;
+   use type MU.Mark;
    use type Arg_Parser.String_Reference;
 
    LF : constant Character := ASCII.LF;
@@ -169,22 +172,24 @@ package body Ova_Fmt.Format_Sheet is
    --  Looks: a face, a size in tenths of a point, and whether it is
    --  the sheet's dark red. The rulebook's emphasis, in Noto Sans (that
    --  PLAN.md, "Fonts and type styles"); small caps are faked with
-   --  upper case a size down.
+   --  upper case a size down. Hidden is a byte of markup
+   --  (Ova_Fmt.Markup), which takes no room and isn't set.
    ---------------------------------------------------------------------
 
    type Look is record
-      Face : SF.Face;
-      Size : Positive;
-      Red  : Boolean := False;
+      Face   : SF.Face;
+      Size   : Positive;
+      Red    : Boolean := False;
+      Hidden : Boolean := False;
    end record;
 
-   Item_Look    : constant Look := (SW.Italic, 80, False);
-   Item_Caps    : constant Look := (SW.Regular, 70, False);
-   Sub_Look     : constant Look := (SW.Light_Italic, 65, False);
-   Sub_Caps     : constant Look := (SW.Regular, 55, False);
-   Dice_Look    : constant Look := (SW.Regular, 80, False);
-   Notes_Look   : constant Look := (SW.Regular, 70, False);
-   Prose_Look   : constant Look := (SW.Regular, 80, False);
+   Item_Look    : constant Look := (SW.Italic, 80, False, False);
+   Item_Caps    : constant Look := (SW.Regular, 70, False, False);
+   Sub_Look     : constant Look := (SW.Light_Italic, 65, False, False);
+   Sub_Caps     : constant Look := (SW.Regular, 55, False, False);
+   Dice_Look    : constant Look := (SW.Regular, 80, False, False);
+   Notes_Look   : constant Look := (SW.Regular, 70, False, False);
+   Prose_Look   : constant Look := (SW.Regular, 80, False, False);
 
    Notes_Leading  : constant := 850;
    Prose_Leading  : constant := 1000;
@@ -261,6 +266,31 @@ package body Ova_Fmt.Format_Sheet is
       return S;
    end Plain;
 
+   --  Emphasis's face. The blocks it is read in are all in Regular.
+   function Face_Of (E : MU.Emphasis) return SF.Face is
+     (case E is
+         when MU.Italic      => SW.Italic,
+         when MU.Bold        => SW.Bold,
+         when MU.Bold_Italic => SW.Bold_Italic);
+
+   --  Text, which is markup, in L, its emphasis in Face_Of's faces
+   --  and its markers Hidden.
+   function Marked (Text : String; L : Look) return Styled is
+      T : constant String := Dashes (Text);
+      M : constant MU.Mark_Array := MU.Marks (T);
+      S : Styled;
+   begin
+      S.Text := To_Unbounded_String (T);
+      for I in T'Range loop
+         case M (I) is
+            when MU.Hidden => S.Looks.Append ((L.Face, L.Size, L.Red, Hidden => True));
+            when MU.Plain => S.Looks.Append (L);
+            when MU.Emphasis => S.Looks.Append ((Face_Of (M (I)), L.Size, L.Red, False));
+         end case;
+      end loop;
+      return S;
+   end Marked;
+
    --  Where Width stops counting: 20,000 points, far wider than any
    --  line, and small enough that Break's sum of two such widths is
    --  still a Natural.
@@ -279,9 +309,11 @@ package body Ova_Fmt.Format_Sheet is
          while J < Last and then S.Looks (J + 1) = S.Looks (I) loop
             J := J + 1;
          end loop;
-         W := Natural'Min
-                (W + SF.Text_Width (T (I .. J), S.Looks (I).Face) * S.Looks (I).Size,
-                 Max_Width);
+         if not S.Looks (I).Hidden then
+            W := Natural'Min
+                   (W + SF.Text_Width (T (I .. J), S.Looks (I).Face) * S.Looks (I).Size,
+                    Max_Width);
+         end if;
          I := J + 1;
       end loop;
       return W;
@@ -378,27 +410,33 @@ package body Ova_Fmt.Format_Sheet is
       return To_String (Result);
    end Escape;
 
-   --  S's bytes First .. Last as troff: each change of look an escape,
-   --  `\` as `\e`. It starts with an escape, so it can't be read as a
-   --  request.
+   --  S's bytes First .. Last as troff, but for the Hidden ones: each
+   --  change of look an escape, `\` as `\e`. It starts with an escape,
+   --  so it can't be read as a request.
    function Troff (S : Styled; First, Last : Positive) return String is
       T      : constant String := To_String (S.Text);
       Result : Unbounded_String;
       Red    : Boolean := False;
+      Prev   : Natural := 0;  --  the last byte written
    begin
       for I in First .. Last loop
-         if I = First or else S.Looks (I) /= S.Looks (I - 1) then
-            declare
-               L : constant Look := S.Looks (I);
-            begin
-               if L.Red /= Red then
-                  Append (Result, (if L.Red then "\m[ovared]" else "\m[default]"));
-                  Red := L.Red;
-               end if;
-               Append (Result, "\f[" & SF.Name (L.Face) & "]\s[" & Size_Img (L.Size) & "]");
-            end;
+         if S.Looks (I).Hidden then
+            null;
+         else
+            if Prev = 0 or else S.Looks (I) /= S.Looks (Prev) then
+               declare
+                  L : constant Look := S.Looks (I);
+               begin
+                  if L.Red /= Red then
+                     Append (Result, (if L.Red then "\m[ovared]" else "\m[default]"));
+                     Red := L.Red;
+                  end if;
+                  Append (Result, "\f[" & SF.Name (L.Face) & "]\s[" & Size_Img (L.Size) & "]");
+               end;
+            end if;
+            Append (Result, Escape (T (I .. I)));
+            Prev := I;
          end if;
-         Append (Result, Escape (T (I .. I)));
       end loop;
       if Red then
          Append (Result, "\m[default]");
@@ -437,7 +475,7 @@ package body Ova_Fmt.Format_Sheet is
          S := Positive'Max (Floor, S - 5);
       end loop;
       declare
-         St    : constant Styled := Plain (Text, (F, S, Red));
+         St    : constant Styled := Plain (Text, (F, S, Red, False));
          Lines : Span_Vectors.Vector;
          Cut   : Natural;
       begin
@@ -470,28 +508,34 @@ package body Ova_Fmt.Format_Sheet is
    function Block_Lines (R : Rect; L : Look; Leading : Positive) return Positive is
      (Positive'Max (1, (R.H - 2 * Pad - Cap (L.Size)) / Leading + 1));
 
-   --  Text split into what fits R at L and Leading and the rest, R
-   --  taking at least one word.
+   --  Block, markup, split into what fits R at L and Leading and the
+   --  rest, R taking at least one word. Cut inside a span of emphasis,
+   --  each part has its own markers, so that each is markup that reads
+   --  as the whole did.
    procedure Fit_Block (Block : String; L : Look; R : Rect; Leading : Positive;
                         Fitted, Rest : out Unbounded_String)
    is
       Text  : constant String := Dashes (Block);
+      M     : constant MU.Mark_Array := MU.Marks (Text);
       Lines : Span_Vectors.Vector;
       Cut   : Natural;
    begin
-      Break (Plain (Text, L), R.W - 2 * Pad, R.W - 2 * Pad,
+      Break (Marked (Text, L), R.W - 2 * Pad, R.W - 2 * Pad,
              Block_Lines (R, L, Leading), Lines, Cut);
       if Cut = 0 and then not Lines.Is_Empty then
          Cut := Lines.First_Element.Last;
       end if;
       Fitted := To_Unbounded_String (FC.Trim_Blanks (Text (Text'First .. Text'First + Cut - 1)));
       Rest := To_Unbounded_String (FC.Trim_Blanks (Text (Text'First + Cut .. Text'Last)));
+      if Cut < Text'Length and then M (Text'First + Cut) in MU.Emphasis then
+         Append (Fitted, MU.Marker (M (Text'First + Cut)));
+         Rest := MU.Marker (M (Text'First + Cut)) & Rest;
+      end if;
    end Fit_Block;
 
-   --  Text in R, top-aligned, a line at a time.
+   --  Block, markup, in R, top-aligned, a line at a time.
    procedure Put_Block (Block : String; L : Look; R : Rect; Leading : Positive) is
-      Text  : constant String := Dashes (Block);
-      St    : constant Styled := Plain (Text, L);
+      St    : constant Styled := Marked (Block, L);
       Lines : Span_Vectors.Vector;
       Cut   : Natural;
       Y     : Natural := Top (R) + Pad + Cap (L.Size);
@@ -620,7 +664,7 @@ package body Ova_Fmt.Format_Sheet is
       St    : Styled;
    begin
       loop
-         St := Plain (Text, (SW.Regular, Size, False));
+         St := Plain (Text, (SW.Regular, Size, False, False));
          Break (St, Inner, Inner, Clause_Lines, Lines, Cut);
          exit when Cut = Text'Length or else Size <= 55;
          Size := Size - 5;
@@ -634,7 +678,7 @@ package body Ova_Fmt.Format_Sheet is
                while K > 0 and then Text (K) in ' ' | ',' | ';' | ':' loop
                   K := K - 1;
                end loop;
-               St := Plain (Text (Text'First .. K) & Ellipsis, (SW.Regular, Size, False));
+               St := Plain (Text (Text'First .. K) & Ellipsis, (SW.Regular, Size, False, False));
                Break (St, Inner, Inner, Clause_Lines, Lines, Done);
                exit when Done = Length (St.Text) or else K = 0;
                --  Drop the last word.
@@ -680,9 +724,9 @@ package body Ova_Fmt.Format_Sheet is
             Put_Line_In (To_String (A.Endurance), SW.Condensed_Semibold, 160, 80,
                          Ends (N), Centred => True);
             if A.Has_Description or else Clipped or else not Name_Fits then
-               Entry_Text := A.Name;
+               Entry_Text := To_Unbounded_String (MU.Literal (To_String (A.Name)));
                if Clipped then
-                  Append (Entry_Text, " (" & Clause & ")");
+                  Append (Entry_Text, " (" & MU.Literal (Clause) & ")");
                end if;
                if A.Has_Description then
                   Append (Entry_Text, ": " & FC.Reflow (A.Description));
@@ -714,14 +758,14 @@ package body Ova_Fmt.Format_Sheet is
                           Character_Name, Centred => False)
         and then Length (Parts.Name) = 0
       then
-         Parts.Name := P.Title;
+         Parts.Name := To_Unbounded_String (MU.Literal (To_String (P.Title)));
       end if;
       if P.Has_Player
         and then not Put_Line_In (To_String (P.Player), SW.Regular, 120, 80,
                                   Player_Name, Centred => False)
         and then Length (Parts.Player) = 0
       then
-         Parts.Player := P.Player;
+         Parts.Player := To_Unbounded_String (MU.Literal (To_String (P.Player)));
       end if;
       Put_Rows (Parts, P.Abilities, Ability_Dice_X, Ability_Name_X, 1, K);
       if not One then
@@ -747,7 +791,7 @@ package body Ova_Fmt.Format_Sheet is
          Notes_Rect : constant Rect := (if One then One_Combat_Notes else Combat_Notes);
       begin
          if Length (P.NPC_Type) > 0 and then not Type_Placed then
-            Notes := "NPC Type: " & P.NPC_Type;
+            Notes := To_Unbounded_String ("NPC Type: " & MU.Literal (To_String (P.NPC_Type)));
          end if;
          if P.Has_Combat_Notes then
             Add_Line (Notes, FC.Reflow (P.Combat_Notes));
@@ -794,23 +838,54 @@ package body Ova_Fmt.Format_Sheet is
       end if;
    end Add_Section;
 
+   --  Text, markup, as troff text, for groff to fill: Escape'd, and
+   --  each change of emphasis a change of face, from and back to the
+   --  paragraph's NSR, without the size escapes Troff writes, so that
+   --  text without emphasis is only Escape'd. Close: back in NSR at
+   --  the end.
+   function Marked_Troff (Text : String; Close : Boolean := False) return String is
+      T      : constant String := Dashes (Text);
+      M      : constant MU.Mark_Array := MU.Marks (T);
+      Result : Unbounded_String;
+      Cur    : MU.Mark := MU.Plain;
+   begin
+      for I in T'Range loop
+         if M (I) /= MU.Hidden then
+            if M (I) /= Cur then
+               Append (Result, "\f[" & SF.Name (if M (I) = MU.Plain then SW.Regular
+                                                 else Face_Of (M (I))) & "]");
+               Cur := M (I);
+            end if;
+            Append (Result, Escape (T (I .. I)));
+         end if;
+      end loop;
+      if Close and then Cur /= MU.Plain then
+         Append (Result, "\f[NSR]");
+      end if;
+      return To_String (Result);
+   end Marked_Troff;
+
    --  The fluff: block as one paragraph of troff (a Raw section), the
    --  comma-joined line every other format prints
    --  (Format_Common.Print_Tail), each label in Bold, as theirs are.
    --  Each value is reflowed onto one line, since the paragraph is
-   --  one line. Escape leaves a final `.` alone, so End_With_Period
-   --  still sees the last value's.
+   --  one line, and is markup, back in NSR at its end. Whether the
+   --  line ends with a period is the last value's as a reader sees
+   --  it, as Format_Common.End_With_Period would decide it.
    function Fluff_Line (F : Entities.Fluff_Block) return String is
       Line : Unbounded_String;
+      Last : Unbounded_String;  --  the last value, as seen
 
       procedure Add (Label : String; Has : Boolean; Value : Unbounded_String) is
+         V : constant String := FC.All_One_Line (FC.Reflow (Value));
       begin
          if Has then
             if Line /= Null_Unbounded_String then
                Append (Line, ", ");
             end if;
             Append (Line, "\f[NSB]" & Escape (Dashes (Label & ":")) & "\f[NSR] "
-                    & Escape (Dashes (FC.All_One_Line (FC.Reflow (Value)))));
+                    & Marked_Troff (V, Close => True));
+            Last := To_Unbounded_String (MU.Strip (V));
          end if;
       end Add;
    begin
@@ -828,8 +903,13 @@ package body Ova_Fmt.Format_Sheet is
       Add ("Allies", F.Has_Allies, F.Allies);
       Add ("Enemies", F.Has_Enemies, F.Enemies);
       Add ("Love Interests", F.Has_Love_Interests, F.Love_Interests);
-      return (if Line = Null_Unbounded_String then ""
-              else FC.End_With_Period (To_String (Line)));
+      if Line = Null_Unbounded_String then
+         return "";
+      elsif FC.End_With_Period (To_String (Last)) = To_String (Last) then
+         return To_String (Line);
+      else
+         return To_String (Line) & ".";
+      end if;
    end Fluff_Line;
 
    procedure Add_Owner_Sections (Sections : in out Section_Vectors.Vector;
@@ -849,6 +929,13 @@ package body Ova_Fmt.Format_Sheet is
    begin
       IO.Put_Line ("\&" & Escape (Dashes (Text)));
    end Put_Text;
+
+   --  Text, markup, as Put_Text puts it, its emphasis in Face_Of's
+   --  faces.
+   procedure Put_Marked (Text : String) is
+   begin
+      IO.Put_Line ("\&" & Marked_Troff (Text));
+   end Put_Marked;
 
    procedure Put_Sections (Sections : Section_Vectors.Vector) is
    begin
@@ -875,7 +962,7 @@ package body Ova_Fmt.Format_Sheet is
                   end loop;
                   if To > From then
                      IO.Put_Line (".PP");
-                     Put_Text (C (From .. To - 1));
+                     Put_Marked (C (From .. To - 1));
                   end if;
                   From := To + 1;
                end loop;

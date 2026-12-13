@@ -8,7 +8,8 @@ package body Ova_Fmt.Sheet_Fonts is
          when SW.Italic             => "NSI",
          when SW.Light_Italic       => "NSLI",
          when SW.Bold               => "NSB",
-         when SW.Condensed_Semibold => "NSCSB");
+         when SW.Condensed_Semibold => "NSCSB",
+         when SW.Bold_Italic        => "NSBI");
 
    --  ASCII 32 .. 126 are the first 95 entries, Latin-1 160 .. 255 the
    --  next 96, then the extras.

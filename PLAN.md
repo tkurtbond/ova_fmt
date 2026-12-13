@@ -2035,6 +2035,64 @@ for test data and output-format sequencing:
       differ where full and simple mapping do (`toUpperCase` turns
       `ß` into `SS`); check where that shows in the output.
 
+12. **Emphasis in -S and -X** (2026-12-13). The prose's reST or
+    Markdown emphasis came out of `-S` as asterisks
+    (`**Sazza and Fraz**`), and out of `-X` too.
+    `Ova_Fmt.Markup` reads it, and `-S` sets it in a face of its own
+    while `-X` drops the markers.
+
+    **Decided by the user:**
+    - `*italic*`, `**bold**` and `***bold italic***` only.
+    - `\*` is an asterisk, as in both markups (and `\\` a backslash).
+    - `-X` drops the markers; its form fields have one face.
+
+    **What counts as emphasis:**
+    - An opener is a run of one to three asterisks after the start, a
+      blank, ASCII punctuation or U+2000..U+206F, followed by a
+      non-blank.
+    - Its closer is the next run of as many asterisks that follows a
+      non-blank and comes before the end, a blank or punctuation,
+      within the paragraph: `Reflow` puts an LF between paragraphs.
+    - Emphasis doesn't nest. Anything else stays text: an unmatched
+      run, a run of four or more, `5 * 3`.
+    - Every capitalized fixture's markup is read; the asterisks left
+      in the `-S` and `-X` goldens are override marks.
+
+    **Where it is read:**
+    - All of `-S`'s prose: page 2's fields, the Combat Notes, and the
+      continuation pages' ability notes, attack descriptions, notes,
+      character hooks and fluff values.
+    - Not names, players, NPC types, attack clauses or section labels.
+      Where one of those is joined to prose (an ability's note after
+      its name in `Sheet_Map.Note_Of`, an attack's entry, "NPC Type:",
+      a Name section), `Markup.Literal` escapes it.
+
+    **How -S sets it:**
+    - A fourth Noto Sans face, NSBI (`NotoSans-BoldItalic`), for bold
+      italic. `sheet_fonts.sh` builds it and `sheet_widths.sh` measures
+      it (`Bold_Italic`, last, so the other faces keep their numbers).
+    - Regenerating the widths also changed the micro sign's width in
+      the five old faces (U+00B5: 626 to 623 in NSR, for example). The
+      tables were last made with groff 1.23; groff 1.25 is on PATH now.
+      No fixture has the character.
+    - On the sheet, a marker's bytes are `Hidden` in their `Look`: no
+      width, and `Troff` writes nothing for them.
+    - When `Fit_Block` cuts a field inside a span, each part gets its
+      own markers, so that each part is markup that reads as the whole
+      did.
+    - On the continuation pages, `Marked_Troff` writes only `\f[...]`
+      at each change of face. Text without emphasis comes out as
+      before, byte for byte.
+    - The fluff's final period depends on its last value as seen
+      (`Strip`). The value ends back in NSR, so the commas between
+      values aren't set in its face.
+
+    **Tests:** ova_fmt_po's `edge-sheet-emphasis.yaml` covers each
+    case, through its `sheet-edge`, `sheet-C` and `form-errors`
+    cases. `make golden` changed only the fixtures with markup:
+    57 files, each change a marker gone, or a line rewrapped because
+    markers no longer take room.
+
 **`GNUmakefile` convention to keep as each new backend lands, per the
 user:** every existing output-list variable (`TEST_TERSEOUTPUT`,
 `TEST_PDFOUTPUT`, `TEST_GEMTEXTOUTPUT`, and now `TEST_HTMLOUTPUT`/
