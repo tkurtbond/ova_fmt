@@ -2,6 +2,7 @@ with Ada.Strings;
 with Ada.Strings.Fixed;
 with Ada.Text_IO;
 with Ova_Fmt.Config;
+with Ova_Fmt.Markup;
 
 package body Ova_Fmt.Format_Common is
 
@@ -31,8 +32,12 @@ package body Ova_Fmt.Format_Common is
    function Bold (S : String) return String is
      (if No_Emphasis then S else "**" & S & "**");
 
+   --  S's own emphasis reversed inside the italic (Markup.In_Italic):
+   --  bold italic as "***" but in reST, which has none.
    function Italic (S : String) return String is
-     (if No_Emphasis then S else "*" & S & "*");
+     (if No_Emphasis then S
+      else Markup.In_Italic
+        (S, Has_Bold_Italic => Config.Format not in Config.Terse | Config.Html_In_Rst | Config.Groff_In_Rst));
 
    --  A structural section label ("Notes", "Fluff", "Companion: X",
    --  ...) -- a real gemtext `##` heading in Gemtext output (headings

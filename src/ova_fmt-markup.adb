@@ -138,4 +138,97 @@ package body Ova_Fmt.Markup is
    function Marker (E : Emphasis) return String is
      (case E is when Italic => "*", when Bold => "**", when Bold_Italic => "***");
 
+   function In_Italic (Text : String; Has_Bold_Italic : Boolean) return String is
+      type Face is (Roman, Ital, Bld, Bld_Ital);
+
+      M       : constant Mark_Array := Marks (Text);
+      Result  : Unbounded_String;
+      Blanks  : Unbounded_String;   --  those before the next word
+      Open    : Boolean := False;   --  whether a run of words has begun
+      Cur     : Face := Ital;       --  that run's face
+      I       : Positive := Text'First;
+      J       : Positive;
+      F       : Face;
+
+      function Is_Marker (K : Positive) return Boolean is
+        (M (K) = Hidden and then Text (K) = '*');
+
+      --  An asterisk that is text, not already escaped.
+      function Is_Bare (K : Positive) return Boolean is
+        (M (K) /= Hidden and then Text (K) = '*'
+         and then not (K > Text'First and then M (K - 1) = Hidden));
+
+      --  Text (A .. B) without its markers, and with its bare asterisks
+      --  escaped.
+      function Body_Of (A, B : Positive) return String is
+         R : Unbounded_String;
+      begin
+         for K in A .. B loop
+            if Is_Bare (K) then
+               Append (R, '\');
+            end if;
+            if not Is_Marker (K) then
+               Append (R, Text (K));
+            end if;
+         end loop;
+         return To_String (R);
+      end Body_Of;
+
+      function Opener (F : Face) return String is
+        (case F is
+            when Roman    => "",
+            when Ital     => "*",
+            when Bld      => "**",
+            when Bld_Ital => (if Has_Bold_Italic then "***" else "**"));
+
+      --  The face of the word Text (A .. B): its first emphasis's,
+      --  reversed, or italic.
+      function Word_Face (A, B : Positive) return Face is
+      begin
+         for K in A .. B loop
+            case M (K) is
+               when Italic      => return Roman;
+               when Bold        => return Bld_Ital;
+               when Bold_Italic => return Bld;
+               when Plain | Hidden => null;
+            end case;
+         end loop;
+         return Ital;
+      end Word_Face;
+   begin
+      if (for all K in Text'Range => not Is_Marker (K)) then
+         return "*" & Body_Of (Text'First, Text'Last) & "*";
+      end if;
+      while I <= Text'Last loop
+         if Is_Blank (Text (I)) then
+            Append (Blanks, Text (I));
+            I := I + 1;
+         else
+            J := I;
+            while J < Text'Last and then not Is_Blank (Text (J + 1)) loop
+               J := J + 1;
+            end loop;
+            F := Word_Face (I, J);
+            if Open and then F /= Cur then
+               Append (Result, Opener (Cur));
+               Open := False;
+            end if;
+            Append (Result, Blanks);
+            Blanks := Null_Unbounded_String;
+            if not Open then
+               Append (Result, Opener (F));
+               Open := True;
+               Cur := F;
+            end if;
+            Append (Result, Body_Of (I, J));
+            I := J + 1;
+         end if;
+      end loop;
+      if Open then
+         Append (Result, Opener (Cur));
+      end if;
+      Append (Result, Blanks);
+      return To_String (Result);
+   end In_Italic;
+
 end Ova_Fmt.Markup;

@@ -49,4 +49,25 @@ package Ova_Fmt.Markup is
    function Marker (E : Emphasis) return String;
    --  "*", "**" or "***".
 
+   function In_Italic (Text : String; Has_Bold_Italic : Boolean) return String;
+   --  Text wrapped in *italic*, for the formats that set a tagline, a
+   --  summary, an attack's description or -i's abilities in italic
+   --  (Format_Common.Italic), with Text's own emphasis reversed, as
+   --  type sets emphasis inside italic: *x* in roman, **x** in bold
+   --  italic, ***x*** in bold. Neither markup nests, so the wrapper is
+   --  closed before each span and opened again after it: "the train
+   --  *Patient Grace* for years" is "*the train* Patient Grace *for
+   --  years*". A marker must have a blank (or the end) on its outer
+   --  side to be read as one, so the change of face is made only
+   --  between words: a word that holds any emphasis is set wholly in
+   --  that emphasis's reversed face ("*Grace*'s" is a roman "Grace's",
+   --  as a ship's name's possessive is set). Bold italic is "***", or
+   --  "**", bold, without Has_Bold_Italic: reST has none, and docutils
+   --  reads ***x*** as bold *x. Escapes are kept, both markups read
+   --  them, and an asterisk that is text is escaped: pandoc's own
+   --  Markdown closes an italic at the "* " of "*at 5 * 3 ...*",
+   --  CommonMark and docutils don't. Text with no emphasis and no
+   --  asterisk is "*" & Text & "*", as before.
+   --  Decided by the user (2026-12-13).
+
 end Ova_Fmt.Markup;

@@ -2119,6 +2119,42 @@ for test data and output-format sequencing:
     `PREFIX` and typesets `-S -R` with the installed script and no
     font directory given.
 
+14. **Emphasis inside the italic wrappers** (2026-12-13). A tagline,
+    a summary and an attack's description are set in italic by putting
+    `*` around them (`Format_Common.Italic`), and `-i` its ability
+    block, so emphasis inside them nested (`*hits *very* hard*`), which
+    neither Markdown nor reST reads as meant: readers showed stray
+    asterisks.
+
+    **Decided by the user:**
+    - Emphasis inside the wrapper is reversed, the wrapper closed and
+      opened again around it: `*x*` roman, `**x**` bold italic,
+      `***x***` bold.
+    - In `-i`'s ability block the abilities' names and details are
+      markup too.
+    - Every format that wraps in italic changes, gemtext `-e` and
+      h-m-m included.
+
+    **`Ova_Fmt.Markup.In_Italic`** writes the text word by word, from
+    `Marks`, closing and opening the run where a word's face changes
+    (a word's face is its first emphasis, reversed, else italic), so
+    faces change only between words, where both markups see the
+    markers: `*Grace*'s` is a roman "Grace's". Escapes are kept and
+    asterisks that are text escaped, since pandoc's own Markdown reader
+    otherwise closes the italic at `5 * 3`. reST has no bold italic:
+    without `Has_Bold_Italic` (Terse, Html_In_Rst, Groff_In_Rst)
+    `**x**` stays bold. Text with no emphasis and no asterisk is
+    wrapped as before.
+
+    **Not changed:** `-H`'s raw HTML cells and `-G`'s groff tables set
+    an attack's description in italic themselves (`<em>`, `\fI`), and
+    still show its markers as asterisks.
+
+    **Tests:** the fixture `edge-wrapped-emphasis.yaml` is in
+    ova_fmt_po's golden cases; its `test/cli.sh` reads the output
+    through pandoc and docutils and checks that no asterisk is left
+    but the text's.
+
 **`GNUmakefile` convention to keep as each new backend lands, per the
 user:** every existing output-list variable (`TEST_TERSEOUTPUT`,
 `TEST_PDFOUTPUT`, `TEST_GEMTEXTOUTPUT`, and now `TEST_HTMLOUTPUT`/
