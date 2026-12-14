@@ -55,7 +55,9 @@ package Ova_Fmt.Sheet_Map is
       Text     : Unbounded_String;  --  "Barrier [Perks: ...; 5 Endurance]"
       --  Text in its two parts, for -S's faked small caps: Plain
       --  without the bracket ("Barrier"), Mods what is inside it
-      --  ("Perks: ...; 5 Endurance"), "" if there is none.
+      --  ("Perks: ...; 5 Endurance"), "" if there is none. Text and
+      --  Plain are markup (Ova_Fmt.Markup): an item's detail is
+      --  prose, and the rest is escaped as Literal. Mods is plain.
       Plain    : Unbounded_String;
       Mods     : Unbounded_String;
       --  The item's `note:`, as "Barrier: note text", for the format

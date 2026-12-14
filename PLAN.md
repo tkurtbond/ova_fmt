@@ -2155,6 +2155,36 @@ for test data and output-format sequencing:
     through pandoc and docutils and checks that no asterisk is left
     but the text's.
 
+15. **Emphasis in `-S`'s ability and weakness details** (2026-12-13).
+    `-S` set an ability's or weakness's row, "Poor (The *Magpie's*
+    loans)", as plain text, asterisks and all, though the YAML writes
+    the detail as prose. Asked for by the OVA-Oneshots session for the
+    user, who chose it there; names stay literal.
+
+    - `Sheet_Map`'s rows are markup now: its own `Name_Detail` gives
+      the name escaped (`Markup.Literal`) and the detail as it is; the
+      half-TV text, a spell's line and the bracket are escaped. A
+      row's note, after "Name (detail): ", takes the same text.
+    - `-S` (`Format_Sheet.Row_Text`) reads the row's text with
+      `Marked`, `In_Italic`: the row is in italic (an Item's in NSI,
+      a Sub's in NSLI), so its emphasis is reversed, as
+      `Markup.In_Italic` reverses it in the other formats: `*x*` in
+      NSR, `**x**` in NSBI, `***x***` in NSB. A span cut at a row's
+      line break keeps its face on the next line (each line's troff
+      starts with its face).
+    - `-X` (`Format_Form`) strips the row's markers, as it does the
+      prose's.
+
+    **Not changed:** reST sets a Transformation's name and detail in
+    a bold header (`**Transformation (Into the *Constance*)**`), and
+    reST can't nest emphasis in bold, so emphasis in that detail shows
+    its asterisks there.
+
+    **Tests:** `edge-wrapped-emphasis.yaml` gains weaknesses with
+    emphasis in their details, one wrapping on its row, a
+    Transformation's granted Ability, and a note after a detail with
+    emphasis; ova_fmt_po's `test/sheet.sh` reads its `-S -R` PDF back.
+
 **`GNUmakefile` convention to keep as each new backend lands, per the
 user:** every existing output-list variable (`TEST_TERSEOUTPUT`,
 `TEST_PDFOUTPUT`, `TEST_GEMTEXTOUTPUT`, and now `TEST_HTMLOUTPUT`/

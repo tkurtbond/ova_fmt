@@ -374,13 +374,18 @@ package body Ova_Fmt.Format_Form is
       Lines_In_Full, Ability_Notes, Attacks, Combat_Notes : Unbounded_String;
    end record;
 
+   --  A row's text without its emphasis's markers (Sheet_Map's
+   --  Text is markup).
+   function Text_Of (R : SM.Row) return String is
+     (Ova_Fmt.Markup.Strip (To_String (R.Text)));
+
    --  The text of a row's name field, and whether it is a built-under
    --  row (smaller, in the fill's `sub`).
    function Row_Text (R : SM.Row) return String is
      (case R.Kind is
-         when SM.Item  => To_String (R.Text),
-         when SM.Sub   => "    " & To_String (R.Level) & " " & To_String (R.Text),
-         when SM.Spell => "    " & To_String (R.Text));
+         when SM.Item  => Text_Of (R),
+         when SM.Sub   => "    " & To_String (R.Level) & " " & Text_Of (R),
+         when SM.Spell => "    " & Text_Of (R));
 
    function Row_Fits (R : SM.Row) return Boolean is
      (Fits_Line (Row_Text (R), (if R.Kind = SM.Item then Item_Size else Sub_Size),
@@ -389,7 +394,7 @@ package body Ova_Fmt.Format_Form is
    --  A row as "Lines in Full" gives it: its level and text.
    function Row_In_Full (R : SM.Row) return String is
      (if R.Kind = SM.Item and then Length (R.Level) > 0
-      then To_String (R.Level) & " " & To_String (R.Text)
+      then To_String (R.Level) & " " & Text_Of (R)
       else Trim_Leading (Row_Text (R)));
 
    procedure Set_Rows (F : in out Fill; Parts : in out Owner_Parts;

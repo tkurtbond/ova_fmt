@@ -273,9 +273,21 @@ package body Ova_Fmt.Format_Sheet is
          when MU.Bold        => SW.Bold,
          when MU.Bold_Italic => SW.Bold_Italic);
 
+   --  Emphasis's face in text that is in italic already (a row on
+   --  page 1), reversed as the other formats reverse it in their
+   --  italic (Markup.In_Italic): *x* roman, **x** bold italic,
+   --  ***x*** bold.
+   function Face_In_Italic (E : MU.Emphasis) return SF.Face is
+     (case E is
+         when MU.Italic      => SW.Regular,
+         when MU.Bold        => SW.Bold_Italic,
+         when MU.Bold_Italic => SW.Bold);
+
    --  Text, which is markup, in L, its emphasis in Face_Of's faces
-   --  and its markers Hidden.
-   function Marked (Text : String; L : Look) return Styled is
+   --  (Face_In_Italic's if In_Italic) and its markers Hidden.
+   function Marked (Text : String; L : Look; In_Italic : Boolean := False)
+     return Styled
+   is
       T : constant String := Dashes (Text);
       M : constant MU.Mark_Array := MU.Marks (T);
       S : Styled;
@@ -285,11 +297,23 @@ package body Ova_Fmt.Format_Sheet is
          case M (I) is
             when MU.Hidden => S.Looks.Append ((L.Face, L.Size, L.Red, Hidden => True));
             when MU.Plain => S.Looks.Append (L);
-            when MU.Emphasis => S.Looks.Append ((Face_Of (M (I)), L.Size, L.Red, False));
+            when MU.Emphasis =>
+               S.Looks.Append
+                 (((if In_Italic then Face_In_Italic (M (I)) else Face_Of (M (I))),
+                   L.Size, L.Red, False));
          end case;
       end loop;
       return S;
    end Marked;
+
+   --  Marked's text appended to S.
+   procedure Add_Marked (S : in out Styled; Text : String; L : Look;
+                         In_Italic : Boolean := False) is
+      M : constant Styled := Marked (Text, L, In_Italic);
+   begin
+      Append (S.Text, M.Text);
+      S.Looks.Append (M.Looks);
+   end Add_Marked;
 
    --  Where Width stops counting: 20,000 points, far wider than any
    --  line, and small enough that Break's sum of two such widths is
@@ -556,7 +580,8 @@ package body Ova_Fmt.Format_Sheet is
 
    --  A row's text: an Item's name in italic, a Sub's level and name
    --  and a Spell in light italic, smaller; the bracket's perks, flaws
-   --  and Endurance in faked small caps.
+   --  and Endurance in faked small caps. Plain is markup, its
+   --  emphasis (a detail's) reversed in the italic.
    function Row_Text (R : SM.Row) return Styled is
       Base : constant Look := (if R.Kind = SM.Item then Item_Look else Sub_Look);
       Caps : constant Look := (if R.Kind = SM.Item then Item_Caps else Sub_Caps);
@@ -565,7 +590,7 @@ package body Ova_Fmt.Format_Sheet is
       if R.Kind = SM.Sub then
          Add (S, To_String (R.Level) & " ", Base);
       end if;
-      Add (S, To_String (R.Plain), Base);
+      Add_Marked (S, To_String (R.Plain), Base, In_Italic => True);
       if Length (R.Mods) > 0 then
          Add (S, " [", Base);
          Add (S, SF.Upper (To_String (R.Mods)), Caps);

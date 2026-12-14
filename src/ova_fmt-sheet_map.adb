@@ -23,14 +23,22 @@ package body Ova_Fmt.Sheet_Map is
       Element_Type => Row_Vectors.Vector,
       "="          => Row_Vectors."=");
 
-   --  A row's note: markup (Ova_Fmt.Markup), after its name and
-   --  detail, which aren't.
+   --  "Name (detail)" as markup (Ova_Fmt.Markup): the detail is
+   --  prose, as the YAML writes "The *Magpie's* loans", and the name,
+   --  which other formats set in their own markup's bold or caption,
+   --  is escaped as Literal. Asked for 2026-12-13 (PLAN.md, section 9
+   --  item 15).
+   function Name_Detail (Name : Unbounded_String; Has_Detail : Boolean;
+                         Detail : Unbounded_String) return String is
+     (Markup.Literal (To_String (Name)) &
+      (if Has_Detail then " (" & To_String (Detail) & ")" else ""));
+
+   --  A row's note: markup, after its name and detail.
    function Note_Of (Name : Unbounded_String; Has_Detail : Boolean;
                      Detail : Unbounded_String; Has_Note : Boolean;
                      Note : Unbounded_String) return Unbounded_String is
      (if Has_Note
-      then To_Unbounded_String
-             (Markup.Literal (FC.Name_Detail (Name, Has_Detail, Detail)) & ": ") & Note
+      then To_Unbounded_String (Name_Detail (Name, Has_Detail, Detail) & ": ") & Note
       else Null_Unbounded_String);
 
    --  A row of Kind with Level, its text Plain and Bracket (" [...]"
@@ -40,7 +48,7 @@ package body Ova_Fmt.Sheet_Map is
                       Note : Unbounded_String := Null_Unbounded_String) return Row is
      ((Kind     => Kind,
        Level    => To_Unbounded_String (Level),
-       Text     => To_Unbounded_String (Plain & Bracket),
+       Text     => To_Unbounded_String (Plain & Markup.Literal (Bracket)),
        Plain    => To_Unbounded_String (Plain),
        Mods     => To_Unbounded_String
                      (if Bracket = "" then ""
@@ -52,8 +60,8 @@ package body Ova_Fmt.Sheet_Map is
    function Sub_Item_Row (S : Entities.Sub_Item; Kind : Row_Kind) return Row is
      (Make_Row
         (Kind, FC.Signed_Img (S.Level),
-         FC.Name_Detail (S.Name, S.Has_Detail, S.Detail) &
-           FC.Half_TV_Text (S.Has_Threat_Value_Half, S.Threat_Value_Half),
+         Name_Detail (S.Name, S.Has_Detail, S.Detail) &
+           Markup.Literal (FC.Half_TV_Text (S.Has_Threat_Value_Half, S.Threat_Value_Half)),
          FC.Format_Modifiers_Bracket
            (S.Perks, S.Flaws, S.Has_Endurance, S.Endurance,
             S.Overrides (Entities.Endurance), Raw => True),
@@ -65,13 +73,13 @@ package body Ova_Fmt.Sheet_Map is
    --  The Ability's own row, then its Transformation's granted
    --  Abilities and Weaknesses, then its spells.
    function Ability_Block (A : Entities.Ability) return Block is
-      Name : constant String := FC.Name_Detail (A.Name, A.Has_Detail, A.Detail);
+      Name : constant String := Name_Detail (A.Name, A.Has_Detail, A.Detail);
       B    : Block;
    begin
       B.Rows.Append
         (Make_Row
            (Item, FC.Signed_Img (A.Level),
-            Name & FC.Half_TV_Text (A.Has_Threat_Value_Half, A.Threat_Value_Half),
+            Name & Markup.Literal (FC.Half_TV_Text (A.Has_Threat_Value_Half, A.Threat_Value_Half)),
             FC.Format_Modifiers_Bracket
               (A.Perks, A.Flaws, A.Has_Endurance, A.Endurance,
                A.Overrides (Entities.Endurance), Raw => True),
@@ -83,7 +91,7 @@ package body Ova_Fmt.Sheet_Map is
          B.Rows.Append (Sub_Item_Row (S, Sub));
       end loop;
       for S of A.Spells loop
-         B.Rows.Append (Make_Row (Spell, "", FC.Format_Short_Spell_Line (S, Raw => True), ""));
+         B.Rows.Append (Make_Row (Spell, "", Markup.Literal (FC.Format_Short_Spell_Line (S, Raw => True)), ""));
       end loop;
       B.Continued := Make_Row (Item, "", Name & " (continued)", "");
       return B;
@@ -289,7 +297,7 @@ package body Ova_Fmt.Sheet_Map is
       for W of E.Weaknesses loop
          Weaknesses.Append
            (Single (Make_Row (Item, FC.Signed_Img (W.Level),
-                              FC.Name_Detail (W.Name, W.Has_Detail, W.Detail), "")));
+                              Name_Detail (W.Name, W.Has_Detail, W.Detail), "")));
       end loop;
       Add_Copies (Pages, E.Name, To_String (E.Name), E.Has_Player, E.Player,
                   Abilities, Weaknesses, E.Combat, FC.NPC_Type_Text (E), Lines,
